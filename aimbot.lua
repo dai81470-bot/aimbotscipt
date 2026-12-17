@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -11,10 +10,8 @@ workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 end)
 
 -- CẤU HÌNH
-local PHIM_KY_NANG = { Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C, Enum.KeyCode.V, Enum.KeyCode.F }
 local TAM_NHAM = 350 -- studs
-local XOAY_MAT_KHI_DUNG_SKILL = true
-local TU_DONG_BAM_KY_NANG = false
+local XOAY_MAT_KHI_NHAM_SKILL = true
 
 -- Trọng số ưu tiên: điểm càng thấp càng ưu tiên (vừa gần, vừa thấp máu)
 local TRONG_SO_KHOANG_CACH = 1.0 -- mức độ ưu tiên theo khoảng cách
@@ -41,9 +38,35 @@ gui.Name = "BangDieuKhienGenZ"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
+-- ICON NHỎ BẬT / TẮT MENU
+local nutIcon = Instance.new("TextButton")
+nutIcon.Name = "NutBatTatMenu"
+nutIcon.Size = UDim2.new(0, 44, 0, 44)
+nutIcon.Position = UDim2.new(0, 25, 0.5, -196)
+nutIcon.BackgroundColor3 = NEN_TOI
+nutIcon.TextColor3 = XANH_NGOC
+nutIcon.TextSize = 20
+nutIcon.Font = Enum.Font.GothamBlack
+nutIcon.Text = "✦"
+nutIcon.AutoButtonColor = false
+nutIcon.Active = true
+nutIcon.Draggable = true
+nutIcon.Parent = gui
+
+local gocIcon = Instance.new("UICorner")
+gocIcon.CornerRadius = UDim.new(1, 0)
+gocIcon.Parent = nutIcon
+
+local vienIcon = Instance.new("UIStroke")
+vienIcon.Color = XANH_NGOC
+vienIcon.Thickness = 2
+vienIcon.Transparency = 0.2
+vienIcon.Parent = nutIcon
+
+-- KHUNG MENU CHÍNH
 local khung = Instance.new("Frame")
-khung.Size = UDim2.new(0, 270, 0, 335)
-khung.Position = UDim2.new(0, 25, 0.5, -167)
+khung.Size = UDim2.new(0, 270, 0, 292)
+khung.Position = UDim2.new(0, 25, 0.5, -146)
 khung.BackgroundColor3 = NEN_TOI
 khung.BorderSizePixel = 0
 khung.Active = true
@@ -68,14 +91,57 @@ chuyenMau.Color = ColorSequence.new({
 chuyenMau.Rotation = 45
 chuyenMau.Parent = khung
 
+-- NÚT X NHỎ GÓC PHẢI TRÊN MENU ĐỂ TẮT NHANH
+local nutDongNhanh = Instance.new("TextButton")
+nutDongNhanh.Name = "NutDongNhanh"
+nutDongNhanh.Size = UDim2.new(0, 28, 0, 28)
+nutDongNhanh.Position = UDim2.new(1, -38, 0, 10)
+nutDongNhanh.BackgroundColor3 = NEN_NUT
+nutDongNhanh.TextColor3 = TRANG
+nutDongNhanh.TextSize = 14
+nutDongNhanh.Font = Enum.Font.GothamBlack
+nutDongNhanh.Text = "✕"
+nutDongNhanh.AutoButtonColor = false
+nutDongNhanh.Parent = khung
+
+local gocDong = Instance.new("UICorner")
+gocDong.CornerRadius = UDim.new(0, 8)
+gocDong.Parent = nutDongNhanh
+
+local vienDong = Instance.new("UIStroke")
+vienDong.Color = TIM
+vienDong.Transparency = 0.45
+vienDong.Parent = nutDongNhanh
+
+local function capNhatHienThiMenu(trangThai)
+	khung.Visible = trangThai
+	if khung.Visible then
+		nutIcon.Text = "✦"
+		nutIcon.TextColor3 = XANH_NGOC
+		vienIcon.Color = XANH_NGOC
+	else
+		nutIcon.Text = "☰"
+		nutIcon.TextColor3 = TRANG
+		vienIcon.Color = TIM
+	end
+end
+
+nutIcon.MouseButton1Click:Connect(function()
+	capNhatHienThiMenu(not khung.Visible)
+end)
+
+nutDongNhanh.MouseButton1Click:Connect(function()
+	capNhatHienThiMenu(false)
+end)
+
 -- TIÊU ĐỀ
 local tieuDe = Instance.new("TextLabel")
-tieuDe.Size = UDim2.new(1, -20, 0, 42)
+tieuDe.Size = UDim2.new(1, -55, 0, 42)
 tieuDe.Position = UDim2.new(0, 10, 0, 8)
 tieuDe.BackgroundTransparency = 1
 tieuDe.Text = "✦ BẢNG ĐIỀU KHIỂN"
 tieuDe.TextColor3 = XANH_NGOC
-tieuDe.TextSize = 22
+tieuDe.TextSize = 20
 tieuDe.Font = Enum.Font.GothamBlack
 tieuDe.TextXAlignment = Enum.TextXAlignment.Left
 tieuDe.Parent = khung
@@ -84,9 +150,9 @@ local moTaPhu = Instance.new("TextLabel")
 moTaPhu.Size = UDim2.new(1, -20, 0, 20)
 moTaPhu.Position = UDim2.new(0, 10, 0, 45)
 moTaPhu.BackgroundTransparency = 1
-moTaPhu.Text = "HỖ TRỢ NGƯỜI CHƠI  •  BẤM CTRL ĐỂ ẨN/HIỆN"
+moTaPhu.Text = "HỖ TRỢ NGƯỜI CHƠI  •  CTRL HOẶC ICON ĐỂ ẨN/HIỆN"
 moTaPhu.TextColor3 = Color3.fromRGB(160, 160, 190)
-moTaPhu.TextSize = 10
+moTaPhu.TextSize = 9
 moTaPhu.Font = Enum.Font.GothamBold
 moTaPhu.TextXAlignment = Enum.TextXAlignment.Left
 moTaPhu.Parent = khung
@@ -149,34 +215,12 @@ themCongTac("Ten", "HIỆN TÊN", 76)
 themCongTac("Mau", "HIỆN MÁU", 120)
 themCongTac("KhoangCach", "HIỆN KHOẢNG CÁCH", 164)
 themCongTac("KhoaCamera", "KHÓA CAMERA MỤC TIÊU", 208)
-themCongTac("NhamKyNang", "NHẮM GẦN + ÍT MÁU", 252, XANH_NGOC)
-
-local dangBamKyNang = false
-local nutTungKyNang = taoNut("⚡   tung kỹ năng ngay", 294, XANH_NGOC)
-nutTungKyNang.Text = "⚡  TUNG KỸ NĂNG NGAY"
-nutTungKyNang.TextColor3 = XANH_NGOC
-
-local function tungChuoiKyNang()
-	if dangBamKyNang then return end
-	dangBamKyNang = true
-
-	task.spawn(function()
-		for _, maPhim in ipairs(PHIM_KY_NANG) do
-			VirtualInputManager:SendKeyEvent(true, maPhim, false, game)
-			task.wait(0.05)
-			VirtualInputManager:SendKeyEvent(false, maPhim, false, game)
-			task.wait(0.12)
-		end
-		dangBamKyNang = false
-	end)
-end
-
-nutTungKyNang.MouseButton1Click:Connect(tungChuoiKyNang)
+themCongTac("NhamKyNang", "NHẮM KỸ NĂNG (GẦN + ÍT MÁU)", 252, XANH_NGOC)
 
 UIS.InputBegan:Connect(function(input, daXuLy)
 	if daXuLy then return end
 	if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
-		khung.Visible = not khung.Visible
+		capNhatHienThiMenu(not khung.Visible)
 	end
 end)
 
@@ -222,7 +266,6 @@ local function timMucTieuGanVaItMau(tamToiDa)
 	return boPhanTotNhat, rootCuaToi
 end
 
-local lanTuDongBamCuoi = 0
 RunService:BindToRenderStep("NhamMucTieuGenZ", Enum.RenderPriority.Camera.Value + 1, function()
 	if not camera then return end
 	if not tuyChon.KhoaCamera and not tuyChon.NhamKyNang then return end
@@ -232,16 +275,11 @@ RunService:BindToRenderStep("NhamMucTieuGenZ", Enum.RenderPriority.Camera.Value 
 
 	camera.CFrame = CFrame.lookAt(camera.CFrame.Position, mucTieu.Position)
 
-	if tuyChon.NhamKyNang and XOAY_MAT_KHI_DUNG_SKILL and rootCuaToi and rootCuaToi:IsA("BasePart") then
+	if tuyChon.NhamKyNang and XOAY_MAT_KHI_NHAM_SKILL and rootCuaToi and rootCuaToi:IsA("BasePart") then
 		local viTriNgang = Vector3.new(mucTieu.Position.X, rootCuaToi.Position.Y, mucTieu.Position.Z)
 		if (viTriNgang - rootCuaToi.Position).Magnitude > 0.05 then
 			rootCuaToi.CFrame = CFrame.lookAt(rootCuaToi.Position, viTriNgang)
 		end
-	end
-
-	if tuyChon.NhamKyNang and TU_DONG_BAM_KY_NANG and (os.clock() - lanTuDongBamCuoi) > 1 then
-		lanTuDongBamCuoi = os.clock()
-		tungChuoiKyNang()
 	end
 end)
 
@@ -257,3 +295,95 @@ local function xoaNhan(userId)
 		danhSachNhan[userId] = nil
 	end
 end
+
+local function taoNhan(nhanVat)
+	local dau = nhanVat:FindFirstChild("Head")
+	if not dau then return nil end
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NhanHienThi_GenZ"
+	billboard.Adornee = dau
+	billboard.AlwaysOnTop = true
+	billboard.Size = UDim2.new(0, 300, 0, 105)
+	billboard.StudsOffset = Vector3.new(0, 4, 0)
+	billboard.Parent = dau
+
+	local chuHienThi = Instance.new("TextLabel")
+	chuHienThi.Size = UDim2.new(1, 0, 1, 0)
+	chuHienThi.BackgroundTransparency = 1
+	chuHienThi.TextColor3 = TRANG
+	chuHienThi.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	chuHienThi.TextStrokeTransparency = 0.1
+	chuHienThi.TextScaled = false
+	chuHienThi.TextSize = 26
+	chuHienThi.Font = Enum.Font.GothamBlack
+	chuHienThi.Parent = billboard
+
+	return chuHienThi
+end
+
+local function dinhDangKhoangCach(studs)
+	local met = studs * 0.28
+	if met >= 1000 then
+		return string.format("%.2f km", met / 1000)
+	end
+	return string.format("%.0f m", met)
+end
+
+local function ghepNoiDungNhan(ten, mau, mauToiDa, khoangCach)
+	local cacDong = {}
+	if tuyChon.Ten then table.insert(cacDong, ten) end
+	if tuyChon.Mau then table.insert(cacDong, "Máu: " .. mau .. "/" .. mauToiDa) end
+	if tuyChon.KhoangCach then table.insert(cacDong, dinhDangKhoangCach(khoangCach)) end
+	return table.concat(cacDong, "\n")
+end
+
+Players.PlayerRemoving:Connect(function(nguoiChoi)
+	xoaNhan(nguoiChoi.UserId)
+end)
+
+task.spawn(function()
+	while true do
+		local _, _, rootCuaToi = layThongTinNhanVat(player.Character)
+		local nguoiHienTai = {}
+
+		if rootCuaToi then
+			for _, nguoiChoi in ipairs(Players:GetPlayers()) do
+				if nguoiChoi ~= player then
+					local char, humanoid, root = layThongTinNhanVat(nguoiChoi.Character)
+					local dau = char and char:FindFirstChild("Head")
+
+					if char and humanoid and dau and root and humanoid.Health > 0 then
+						nguoiHienTai[nguoiChoi.UserId] = true
+
+						local nhan = danhSachNhan[nguoiChoi.UserId]
+						if not nhan or not nhan.Parent or nhan.Parent.Adornee ~= dau then
+							xoaNhan(nguoiChoi.UserId)
+							nhan = taoNhan(char)
+							danhSachNhan[nguoiChoi.UserId] = nhan
+						end
+
+						if nhan and nhan.Parent then
+							local khoangCach = (root.Position - rootCuaToi.Position).Magnitude
+							nhan.Text = ghepNoiDungNhan(
+								nguoiChoi.Name,
+								math.floor(humanoid.Health),
+								math.floor(humanoid.MaxHealth),
+								khoangCach
+							)
+							nhan.Parent.Enabled = nhan.Text ~= ""
+						end
+					end
+				end
+			end
+		end
+
+		for userId in pairs(danhSachNhan) do
+			if not nguoiHienTai[userId] then
+				xoaNhan(userId)
+			end
+		end
+
+		task.wait(0.2)
+	end
+end)
