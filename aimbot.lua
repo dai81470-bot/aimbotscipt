@@ -1,11 +1,9 @@
 local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
 local lplr = Players.LocalPlayer
 local lcamera = workspace.CurrentCamera
-local remote = RS:WaitForChild("AdminGetPlayers")
 
 -- Trạng thái các công tắc
 local options = {
@@ -113,7 +111,7 @@ local function getClosestBodyTarget()
 end
 
 -- Vòng lặp Lock Camera mượt mỗi khung hình
-local renderConn = RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function()
 	if not options.AimLock then return end
 	local targetBody = getClosestBodyTarget()
 	if targetBody then
@@ -147,54 +145,67 @@ local function makeLabel(plr)
 	return l
 end
 
-local function buildText(info, dist)
+local function getActivity(humanoid)
+	if humanoid.Health <= 0 then
+		return "Đã chết"
+	elseif humanoid.Sit then
+		return "Đang ngồi"
+	elseif humanoid.MoveDirection.Magnitude > 0 then
+		return "Đang di chuyển"
+	else
+		return "Đứng yên"
+	end
+end
+
+local function buildText(name, hp, maxHp, dist, activity)
 	local lines = {}
-	if options.Name then table.insert(lines, info.Name) end
+	if options.Name then table.insert(lines, name) end
 
 	local stat = {}
 	if options.HP then
-		table.insert(stat, string.format("HP: %d/%d", info.Health, info.MaxHealth))
+		table.insert(stat, string.format("HP: %d/%d", hp, maxHp))
 	end
 	if options.Distance then
 		table.insert(stat, string.format("%d studs", dist))
 	end
 	if #stat > 0 then table.insert(lines, table.concat(stat, " | ")) end
 
-	if options.Activity then table.insert(lines, info.Activity) end
+	if options.Activity then table.insert(lines, activity) end
 	return table.concat(lines, "\n")
 end
 
--- ===== Vòng cập nhật ESP =====
+-- ===== Vòng cập nhật ESP (tự đọc từ client, không cần Remote) =====
 task.spawn(function()
 	while true do
-		local ok, data = pcall(function()
-			return remote:InvokeServer()
-		end)
-		if not ok or data == nil then -- không phải admin hoặc lỗi: dọn menu, ngắt lock và dừng
-			options.AimLock = false
-			renderConn:Disconnect()
-			gui:Destroy()
-			return
-		end
-
-		local myRoot = lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart")
+		local myRoot = lplr.Character and getBodyPart(lplr.Character)
 		local seen = {}
 
-		for _, info in ipairs(data) do
-			seen[info.UserId] = true
-			local plr = Players:GetPlayerByUserId(info.UserId)
-			if plr and myRoot then
-				local l = labels[info.UserId]
-				local head = plr.Character and plr.Character:FindFirstChild("Head")
-				if not l or not l.Parent or (head and l.Parent.Adornee ~= head) then
-					l = makeLabel(plr)
-					labels[info.UserId] = l
-				end
-				if l then
-					local dist = (info.Position - myRoot.Position).Magnitude
-					local text = buildText(info, dist)
-					l.Text = text
-					l.Parent.Enabled = text ~= ""
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= lplr and plr.Character then
+				local char = plr.Character
+				local humanoid = char:FindFirstChildOfClass("Humanoid")
+				local head = char:FindFirstChild("Head")
+				local bodyPart = getBodyPart(char)
+
+				if humanoid and head and bodyPart and myRoot then
+					seen[plr.UserId] = true
+					local l = labels[plr.UserId]
+					if not l or not l.Parent or l.Parent.Adornee ~= head then
+						l = makeLabel(plr)
+						labels[plr.UserId] = l
+					end
+					if l then
+						local dist = (bodyPart.Position - myRoot.Position).Magnitude
+						local text = buildText(
+							plr.Name,
+							math.floor(humanoid.Health),
+							math.floor(humanoid.MaxHealth),
+							dist,
+							getActivity(humanoid)
+						)
+						l.Text = text
+						l.Parent.Enabled = text ~= ""
+					end
 				end
 			end
 		end
