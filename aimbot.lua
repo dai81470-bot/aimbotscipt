@@ -1,222 +1,259 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 
-local lplr = Players.LocalPlayer
-local lcamera = workspace.CurrentCamera
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
 
--- Trạng thái các công tắc
-local options = {
-	Name = true,
-	HP = true,
-	Distance = true,
-	Activity = true,
-	AimLock = false, -- Mặc định TẮT lock camera
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+	camera = workspace.CurrentCamera
+end)
+
+-- CẤU HÌNH
+local PHIM_KY_NANG = { Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C, Enum.KeyCode.V, Enum.KeyCode.F }
+local TAM_NHAM = 350 -- studs
+local XOAY_MAT_KHI_DUNG_SKILL = true
+local TU_DONG_BAM_KY_NANG = false
+
+-- Trọng số ưu tiên: điểm càng thấp càng ưu tiên (vừa gần, vừa thấp máu)
+local TRONG_SO_KHOANG_CACH = 1.0 -- mức độ ưu tiên theo khoảng cách
+local TRONG_SO_MAU = 1.5         -- mức độ ưu tiên theo máu thấp
+
+local tuyChon = {
+	Ten = true,
+	Mau = true,
+	KhoangCach = true,
+	KhoaCamera = false,
+	NhamKyNang = false,
 }
 
-local maxLockDistance = 150 -- Khoảng cách tối đa để lock (studs)
+-- BẢNG MÀU
+local TIM = Color3.fromRGB(155, 90, 255)
+local XANH_NGOC = Color3.fromRGB(0, 220, 255)
+local NEN_TOI = Color3.fromRGB(18, 18, 29)
+local NEN_NUT = Color3.fromRGB(27, 27, 43)
+local TRANG = Color3.fromRGB(245, 245, 255)
 
--- ===== Menu =====
+-- GIAO DIỆN
 local gui = Instance.new("ScreenGui")
-gui.Name = "AdminMenu"
+gui.Name = "BangDieuKhienGenZ"
 gui.ResetOnSpawn = false
-gui.Parent = lplr:WaitForChild("PlayerGui")
+gui.Parent = player:WaitForChild("PlayerGui")
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 220, 0, 235)
-frame.Position = UDim2.new(0, 20, 0.5, -117)
-frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
-frame.Parent = gui
+local khung = Instance.new("Frame")
+khung.Size = UDim2.new(0, 270, 0, 335)
+khung.Position = UDim2.new(0, 25, 0.5, -167)
+khung.BackgroundColor3 = NEN_TOI
+khung.BorderSizePixel = 0
+khung.Active = true
+khung.Draggable = true
+khung.Parent = gui
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 30)
-title.BackgroundTransparency = 1
-title.Text = "Admin Panel (RightShift: ẩn/hiện)"
-title.TextColor3 = Color3.new(1, 1, 1)
-title.TextScaled = true
-title.Font = Enum.Font.SourceSansBold
-title.Parent = frame
+local boGoc = Instance.new("UICorner")
+boGoc.CornerRadius = UDim.new(0, 14)
+boGoc.Parent = khung
 
-local function addToggle(key, label, order)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -20, 0, 34)
-	btn.Position = UDim2.new(0, 10, 0, 36 + (order - 1) * 38)
-	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Font.SourceSansBold
-	btn.TextSize = 16
-	btn.BorderSizePixel = 0
-	btn.Parent = frame
+local vienKhung = Instance.new("UIStroke")
+vienKhung.Color = TIM
+vienKhung.Thickness = 2
+vienKhung.Transparency = 0.15
+vienKhung.Parent = khung
 
-	local function refresh()
-		local on = options[key]
-		btn.Text = label .. ": " .. (on and "BẬT" or "TẮT")
-		btn.BackgroundColor3 = on and Color3.fromRGB(50, 170, 50) or Color3.fromRGB(190, 50, 50)
-	end
+local chuyenMau = Instance.new("UIGradient")
+chuyenMau.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 25, 60)),
+	ColorSequenceKeypoint.new(1, NEN_TOI),
+})
+chuyenMau.Rotation = 45
+chuyenMau.Parent = khung
 
-	btn.MouseButton1Click:Connect(function()
-		options[key] = not options[key]
-		refresh()
+-- TIÊU ĐỀ
+local tieuDe = Instance.new("TextLabel")
+tieuDe.Size = UDim2.new(1, -20, 0, 42)
+tieuDe.Position = UDim2.new(0, 10, 0, 8)
+tieuDe.BackgroundTransparency = 1
+tieuDe.Text = "✦ BẢNG ĐIỀU KHIỂN"
+tieuDe.TextColor3 = XANH_NGOC
+tieuDe.TextSize = 22
+tieuDe.Font = Enum.Font.GothamBlack
+tieuDe.TextXAlignment = Enum.TextXAlignment.Left
+tieuDe.Parent = khung
+
+local moTaPhu = Instance.new("TextLabel")
+moTaPhu.Size = UDim2.new(1, -20, 0, 20)
+moTaPhu.Position = UDim2.new(0, 10, 0, 45)
+moTaPhu.BackgroundTransparency = 1
+moTaPhu.Text = "HỖ TRỢ NGƯỜI CHƠI  •  BẤM CTRL ĐỂ ẨN/HIỆN"
+moTaPhu.TextColor3 = Color3.fromRGB(160, 160, 190)
+moTaPhu.TextSize = 10
+moTaPhu.Font = Enum.Font.GothamBold
+moTaPhu.TextXAlignment = Enum.TextXAlignment.Left
+moTaPhu.Parent = khung
+
+local function taoNut(chu, viTriY, mauVien)
+	local nut = Instance.new("TextButton")
+	nut.Size = UDim2.new(1, -24, 0, 38)
+	nut.Position = UDim2.new(0, 12, 0, viTriY)
+	nut.BackgroundColor3 = NEN_NUT
+	nut.TextColor3 = TRANG
+	nut.TextSize = 14
+	nut.Font = Enum.Font.GothamBold
+	nut.Text = chu
+	nut.AutoButtonColor = false
+	nut.Parent = khung
+
+	local gocNut = Instance.new("UICorner")
+	gocNut.CornerRadius = UDim.new(0, 9)
+	gocNut.Parent = nut
+
+	local vienNut = Instance.new("UIStroke")
+	vienNut.Color = mauVien or TIM
+	vienNut.Transparency = 0.45
+	vienNut.Parent = nut
+
+	nut.MouseEnter:Connect(function()
+		nut.BackgroundColor3 = Color3.fromRGB(48, 42, 70)
 	end)
-	refresh()
+
+	nut.MouseLeave:Connect(function()
+		nut.BackgroundColor3 = NEN_NUT
+	end)
+
+	return nut
 end
 
-addToggle("Name", "Tên", 1)
-addToggle("HP", "HP", 2)
-addToggle("Distance", "Khoảng cách", 3)
-addToggle("Activity", "Hoạt động", 4)
-addToggle("AimLock", "Lock Body", 5)
+local function themCongTac(khoa, nhan, viTriY, mauNhan)
+	local nut = taoNut("", viTriY, mauNhan or TIM)
 
-UIS.InputBegan:Connect(function(input, processed)
-	if processed then return end
-	if input.KeyCode == Enum.KeyCode.RightShift then
-		frame.Visible = not frame.Visible
-	end
-end)
-
--- ===== Hỗ trợ lấy bộ phận cơ thể & tìm mục tiêu gần nhất =====
-local function getBodyPart(char)
-	return char:FindFirstChild("HumanoidRootPart")
-		or char:FindFirstChild("UpperTorso")
-		or char:FindFirstChild("Torso")
-end
-
-local function getClosestBodyTarget()
-	local myChar = lplr.Character
-	local myRoot = myChar and getBodyPart(myChar)
-	if not myRoot then return nil end
-
-	local bestDist = math.huge
-	local bestPart = nil
-
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= lplr and plr.Character then
-			local char = plr.Character
-			local humanoid = char:FindFirstChildOfClass("Humanoid")
-			local bodyPart = getBodyPart(char)
-
-			if humanoid and humanoid.Health > 0 and bodyPart then
-				local dist = (bodyPart.Position - myRoot.Position).Magnitude
-				if dist <= maxLockDistance and dist < bestDist then
-					bestDist = dist
-					bestPart = bodyPart
-				end
-			end
+	local function capNhatTrangThai()
+		if tuyChon[khoa] then
+			nut.Text = "●  " .. nhan .. "     [BẬT]"
+			nut.TextColor3 = XANH_NGOC
+		else
+			nut.Text = "○  " .. nhan .. "     [TẮT]"
+			nut.TextColor3 = TRANG
 		end
 	end
 
-	return bestPart
+	nut.MouseButton1Click:Connect(function()
+		tuyChon[khoa] = not tuyChon[khoa]
+		capNhatTrangThai()
+	end)
+
+	capNhatTrangThai()
+	return nut
 end
 
--- Vòng lặp Lock Camera mượt mỗi khung hình
-RunService.RenderStepped:Connect(function()
-	if not options.AimLock then return end
-	local targetBody = getClosestBodyTarget()
-	if targetBody then
-		lcamera.CFrame = CFrame.new(lcamera.CFrame.Position, targetBody.Position)
+themCongTac("Ten", "HIỆN TÊN", 76)
+themCongTac("Mau", "HIỆN MÁU", 120)
+themCongTac("KhoangCach", "HIỆN KHOẢNG CÁCH", 164)
+themCongTac("KhoaCamera", "KHÓA CAMERA MỤC TIÊU", 208)
+themCongTac("NhamKyNang", "NHẮM GẦN + ÍT MÁU", 252, XANH_NGOC)
+
+local dangBamKyNang = false
+local nutTungKyNang = taoNut("⚡   tung kỹ năng ngay", 294, XANH_NGOC)
+nutTungKyNang.Text = "⚡  TUNG KỸ NĂNG NGAY"
+nutTungKyNang.TextColor3 = XANH_NGOC
+
+local function tungChuoiKyNang()
+	if dangBamKyNang then return end
+	dangBamKyNang = true
+
+	task.spawn(function()
+		for _, maPhim in ipairs(PHIM_KY_NANG) do
+			VirtualInputManager:SendKeyEvent(true, maPhim, false, game)
+			task.wait(0.05)
+			VirtualInputManager:SendKeyEvent(false, maPhim, false, game)
+			task.wait(0.12)
+		end
+		dangBamKyNang = false
+	end)
+end
+
+nutTungKyNang.MouseButton1Click:Connect(tungChuoiKyNang)
+
+UIS.InputBegan:Connect(function(input, daXuLy)
+	if daXuLy then return end
+	if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+		khung.Visible = not khung.Visible
 	end
 end)
 
--- ===== Nhãn trên đầu người chơi (ESP) =====
-local labels = {} -- [userId] = TextLabel
-
-local function makeLabel(plr)
-	local head = plr.Character and plr.Character:FindFirstChild("Head")
-	if not head then return nil end
-
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "AdminInfo"
-	bb.Adornee = head
-	bb.AlwaysOnTop = true
-	bb.Size = UDim2.new(0, 180, 0, 60)
-	bb.StudsOffset = Vector3.new(0, 3, 0)
-	bb.Parent = head
-
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, 0, 1, 0)
-	l.BackgroundTransparency = 1
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.3
-	l.TextScaled = true
-	l.Font = Enum.Font.SourceSansBold
-	l.Parent = bb
-	return l
+local function layThongTinNhanVat(nhanVat)
+	if not nhanVat then return nil, nil, nil end
+	local humanoid = nhanVat:FindFirstChildOfClass("Humanoid")
+	local root = nhanVat:FindFirstChild("HumanoidRootPart")
+		or nhanVat:FindFirstChild("UpperTorso")
+		or nhanVat:FindFirstChild("Torso")
+	return nhanVat, humanoid, root
 end
 
-local function getActivity(humanoid)
-	if humanoid.Health <= 0 then
-		return "Đã chết"
-	elseif humanoid.Sit then
-		return "Đang ngồi"
-	elseif humanoid.MoveDirection.Magnitude > 0 then
-		return "Đang di chuyển"
-	else
-		return "Đứng yên"
+-- Ưu tiên người vừa gần vị trí nhân vật của bạn, vừa có lượng máu thấp hơn
+local function timMucTieuGanVaItMau(tamToiDa)
+	local _, humanoidCuaToi, rootCuaToi = layThongTinNhanVat(player.Character)
+	if not humanoidCuaToi or humanoidCuaToi.Health <= 0 or not rootCuaToi then
+		return nil, nil
 	end
-end
 
-local function buildText(name, hp, maxHp, dist, activity)
-	local lines = {}
-	if options.Name then table.insert(lines, name) end
+	local boPhanTotNhat = nil
+	local diemTotNhat = math.huge
 
-	local stat = {}
-	if options.HP then
-		table.insert(stat, string.format("HP: %d/%d", hp, maxHp))
-	end
-	if options.Distance then
-		table.insert(stat, string.format("%d studs", dist))
-	end
-	if #stat > 0 then table.insert(lines, table.concat(stat, " | ")) end
+	for _, nguoiChoi in ipairs(Players:GetPlayers()) do
+		if nguoiChoi ~= player then
+			local char, humanoid, root = layThongTinNhanVat(nguoiChoi.Character)
+			if char and humanoid and humanoid.Health > 0 and root then
+				local khoangCach = (root.Position - rootCuaToi.Position).Magnitude
+				if khoangCach <= tamToiDa then
+					local mauToiDa = math.max(humanoid.MaxHealth, 1)
+					local khoangCachChuan = khoangCach / math.max(tamToiDa, 1)
+					local tyLeMau = humanoid.Health / mauToiDa
+					local diem = (khoangCachChuan * TRONG_SO_KHOANG_CACH) + (tyLeMau * TRONG_SO_MAU)
 
-	if options.Activity then table.insert(lines, activity) end
-	return table.concat(lines, "\n")
-end
-
--- ===== Vòng cập nhật ESP (tự đọc từ client, không cần Remote) =====
-task.spawn(function()
-	while true do
-		local myRoot = lplr.Character and getBodyPart(lplr.Character)
-		local seen = {}
-
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= lplr and plr.Character then
-				local char = plr.Character
-				local humanoid = char:FindFirstChildOfClass("Humanoid")
-				local head = char:FindFirstChild("Head")
-				local bodyPart = getBodyPart(char)
-
-				if humanoid and head and bodyPart and myRoot then
-					seen[plr.UserId] = true
-					local l = labels[plr.UserId]
-					if not l or not l.Parent or l.Parent.Adornee ~= head then
-						l = makeLabel(plr)
-						labels[plr.UserId] = l
-					end
-					if l then
-						local dist = (bodyPart.Position - myRoot.Position).Magnitude
-						local text = buildText(
-							plr.Name,
-							math.floor(humanoid.Health),
-							math.floor(humanoid.MaxHealth),
-							dist,
-							getActivity(humanoid)
-						)
-						l.Text = text
-						l.Parent.Enabled = text ~= ""
+					if diem < diemTotNhat then
+						diemTotNhat = diem
+						boPhanTotNhat = root
 					end
 				end
 			end
 		end
+	end
 
-		for uid, l in pairs(labels) do
-			if not seen[uid] then
-				if l and l.Parent then l.Parent:Destroy() end
-				labels[uid] = nil
-			end
+	return boPhanTotNhat, rootCuaToi
+end
+
+local lanTuDongBamCuoi = 0
+RunService:BindToRenderStep("NhamMucTieuGenZ", Enum.RenderPriority.Camera.Value + 1, function()
+	if not camera then return end
+	if not tuyChon.KhoaCamera and not tuyChon.NhamKyNang then return end
+
+	local mucTieu, rootCuaToi = timMucTieuGanVaItMau(TAM_NHAM)
+	if not mucTieu then return end
+
+	camera.CFrame = CFrame.lookAt(camera.CFrame.Position, mucTieu.Position)
+
+	if tuyChon.NhamKyNang and XOAY_MAT_KHI_DUNG_SKILL and rootCuaToi and rootCuaToi:IsA("BasePart") then
+		local viTriNgang = Vector3.new(mucTieu.Position.X, rootCuaToi.Position.Y, mucTieu.Position.Z)
+		if (viTriNgang - rootCuaToi.Position).Magnitude > 0.05 then
+			rootCuaToi.CFrame = CFrame.lookAt(rootCuaToi.Position, viTriNgang)
 		end
+	end
 
-		task.wait(0.25)
+	if tuyChon.NhamKyNang and TU_DONG_BAM_KY_NANG and (os.clock() - lanTuDongBamCuoi) > 1 then
+		lanTuDongBamCuoi = os.clock()
+		tungChuoiKyNang()
 	end
 end)
+
+-- HIỂN THỊ THÔNG TIN TRÊN ĐẦU NGƯỜI CHƠI
+local danhSachNhan = {}
+
+local function xoaNhan(userId)
+	local nhanCu = danhSachNhan[userId]
+	if nhanCu then
+		if nhanCu.Parent then
+			nhanCu.Parent:Destroy()
+		end
+		danhSachNhan[userId] = nil
+	end
+end
